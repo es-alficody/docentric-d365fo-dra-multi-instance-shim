@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- DRA is a .NET Framework app, and DraEnv loads it in-process, so it must be .NET Framework too. -->
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <LangVersion>12</LangVersion>
+    <Nullable>disable</Nullable>
+    <AssemblyName>DraEnv</AssemblyName>
+    <RootNamespace>Docentric.DraEnv</RootNamespace>
+
+    <Product>DRA Environments</Product>
+    <Description>Runs one Microsoft Dynamics 365 Document Routing Agent per environment, side by side.</Description>
+    <Company>Docentric</Company>
+    <Authors>Docentric</Authors>
+    <Copyright>Copyright © Docentric 2026</Copyright>
+    <Version>1.0.0</Version>
+
+    <!-- One self-contained file: no NuGet dependencies, no .config, symbols embedded for readable stack traces. -->
+    <DebugType>embedded</DebugType>
+    <Deterministic>true</Deterministic>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\dist\</OutputPath>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+  </ItemGroup>
+
+</Project>
