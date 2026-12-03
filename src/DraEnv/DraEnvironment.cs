@@ -36,6 +36,27 @@ internal sealed class DraEnvironment
     public string Tenant => Setting("ida:Tenant");
     public bool SignedInBefore => File.Exists(Path.Combine(Dir, Dra.TokenFile));
 
+    private string DraVersionFile => Path.Combine(Dir, "dra-version.txt");
+
+    /// <summary>The DRA version this environment runs, or null for the installed DRA (which follows its updates).</summary>
+    public string DraVersion =>
+        File.Exists(DraVersionFile) && File.ReadAllText(DraVersionFile).Trim() is { Length: > 0 } version ? version : null;
+
+    /// <param name="version">A version DraEnv keeps, or "installed".</param>
+    public void UseDra(string version)
+    {
+        if (string.Equals(version, DraVersions.Installed, StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(DraVersionFile);
+            return;
+        }
+
+        DraVersion kept = DraVersions.Find(version ?? "") ?? throw new UsageException(
+            $"DraEnv does not have DRA {version}. Add it with: DraEnv add-version <installer.msi>. " +
+            $"Versions: {string.Join(", ", DraVersions.Kept().Select(v => v.Version).Concat(new[] { DraVersions.Installed }))}");
+        File.WriteAllText(DraVersionFile, kept.Version);
+    }
+
     public DateTime? LastActivity
     {
         get
@@ -70,11 +91,16 @@ internal sealed class DraEnvironment
     /// Creates the environment with DRA settings filled in, so the first start only asks you to sign in.
     /// Or, with <paramref name="copyFrom"/>, starts from another DRA data folder (its settings, sign-in and printers).
     /// </summary>
-    public static DraEnvironment Add(string name, string dynamicsUrl, string tenant, string copyFrom)
+    public static DraEnvironment Add(string name, string dynamicsUrl, string tenant, string copyFrom, string draVersion = null)
     {
         if (!ValidName.IsMatch(name ?? ""))
         {
             throw new UsageException("Use a short name of letters, digits, '.', '-' or '_', for example: contoso-uat");
+        }
+
+        if (draVersion != null && !string.Equals(draVersion, DraVersions.Installed, StringComparison.OrdinalIgnoreCase) && DraVersions.Find(draVersion) == null)
+        {
+            throw new UsageException($"DraEnv does not have DRA {draVersion}. Add it first with: DraEnv add-version <installer.msi>");
         }
 
         string dir = Path.Combine(Root, name);
@@ -127,6 +153,11 @@ internal sealed class DraEnvironment
             SetAppSetting(config, "ida:ApplicationId", Guid.NewGuid().ToString("D"));
             SetAppSetting(config, "ida:RunAsWindowsService", "False");
             config.Save(Path.Combine(dir, Dra.ConfigFile));
+        }
+
+        if (draVersion != null)
+        {
+            environment.UseDra(draVersion);
         }
 
         return environment;

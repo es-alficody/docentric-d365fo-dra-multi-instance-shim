@@ -72,10 +72,13 @@ internal static class AgentHost
             return;
         }
 
+        // Shell-started, so DRA does not inherit this console's output handles: a script that captures
+        // 'DraEnv start' output would otherwise wait until DRA closes.
         var process = Process.Start(new ProcessStartInfo(SelfPath, HostArguments(environment, draDir))
         {
-            UseShellExecute = false,
-            CreateNoWindow = true,
+            UseShellExecute = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+            WorkingDirectory = Path.GetDirectoryName(SelfPath),
         });
 
         // The host takes the environment's mutex within a moment, or exits with an error it logged.
@@ -167,8 +170,9 @@ internal static class AgentHost
 
     private static string HostArguments(DraEnvironment environment, string draDir)
     {
+        // An environment set to a DRA version finds it by itself, also after 'DraEnv use' changes it.
         var args = new[] { Command, environment.Name };
-        return CommandLine.Join(string.Equals(draDir, Dra.DefaultInstallDir, StringComparison.OrdinalIgnoreCase)
+        return CommandLine.Join(environment.DraVersion != null || string.Equals(draDir, Dra.DefaultInstallDir, StringComparison.OrdinalIgnoreCase)
             ? args
             : args.Concat(new[] { "--dra-dir", draDir }));
     }

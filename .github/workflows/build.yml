@@ -31,9 +31,21 @@ jobs:
           & $exe add contoso-uat --url https://contoso-uat.sandbox.operations.dynamics.com/?cmp=usmf --tenant contoso.onmicrosoft.com
           if ($LASTEXITCODE) { throw 'add failed' }
           $list = & $exe list | Out-String
-          if ($list -notmatch 'contoso-uat\s+not signed in\s+-\s+https://contoso-uat\.sandbox\.operations\.dynamics\.com') { throw "unexpected list:`n$list" }
+          if ($list -notmatch 'contoso-uat\s+not signed in\s+installed \(missing\)\s+-\s+https://contoso-uat\.sandbox\.operations\.dynamics\.com') { throw "unexpected list:`n$list" }
           & $exe add contoso-uat --url https://x.operations.dynamics.com --tenant x; if ($LASTEXITCODE -ne 2) { throw 'duplicate add accepted' }
           & $exe add 'bad name!' --url https://x.operations.dynamics.com --tenant x; if ($LASTEXITCODE -ne 2) { throw 'bad name accepted' }
+          # DRA versions, with a stand-in DRA folder (any exe named like the Agent; its version is DraEnv's own).
+          $fake = Join-Path $env:RUNNER_TEMP 'fake-dra'
+          New-Item -ItemType Directory $fake | Out-Null
+          Copy-Item $exe (Join-Path $fake 'Microsoft.Dynamics.AX.Framework.DocumentRouting.Agent.exe')
+          & $exe add-version $fake; if ($LASTEXITCODE) { throw 'add-version failed' }
+          $version = (Get-Item $exe).VersionInfo.FileVersion
+          & $exe use contoso-uat $version; if ($LASTEXITCODE) { throw 'use failed' }
+          if ((& $exe list | Out-String) -notmatch [regex]::Escape($version)) { throw 'list does not show the version' }
+          & $exe remove-version $version; if ($LASTEXITCODE -ne 2) { throw 'removed a version in use' }
+          & $exe use contoso-uat 9.9.9.9; if ($LASTEXITCODE -ne 2) { throw 'used an unknown version' }
+          & $exe use contoso-uat installed; if ($LASTEXITCODE) { throw 'use installed failed' }
+          & $exe remove-version $version; if ($LASTEXITCODE) { throw 'remove-version failed' }
           & $exe remove contoso-uat; if ($LASTEXITCODE) { throw 'remove failed' }
           if ((& $exe list | Out-String) -notmatch 'No environments yet') { throw 'remove left the environment' }
 

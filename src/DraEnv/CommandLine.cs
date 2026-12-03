@@ -17,22 +17,26 @@ internal sealed class CommandLine
 {
     private readonly Dictionary<string, string> options;
 
-    private CommandLine(string command, string target, Dictionary<string, string> options)
+    private readonly List<string> arguments;
+
+    private CommandLine(string command, List<string> arguments, Dictionary<string, string> options)
     {
         Command = command;
-        Target = target;
+        this.arguments = arguments;
         this.options = options;
     }
 
     public string Command { get; }
 
-    /// <summary>The one plain argument after the command, such as the environment name.</summary>
-    public string Target { get; }
+    /// <summary>The first plain argument after the command, such as the environment name.</summary>
+    public string Target => Argument(0);
+
+    public string Argument(int index) => index < arguments.Count ? arguments[index] : null;
 
     public static CommandLine Parse(string[] args)
     {
         string command = null;
-        string target = null;
+        var arguments = new List<string>();
         var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         int i = 0;
 
@@ -47,17 +51,17 @@ internal sealed class CommandLine
             string token = args[i];
             if (token is "-h" or "--help" or "/?")
             {
-                return new CommandLine("help", null, options);
+                return new CommandLine("help", new List<string>(), options);
             }
 
             if (!token.StartsWith("--", StringComparison.Ordinal) || token.Length == 2)
             {
-                if (target != null || token.StartsWith("-", StringComparison.Ordinal))
+                if (token.StartsWith("-", StringComparison.Ordinal))
                 {
                     throw new UsageException($"Unexpected argument '{token}'.");
                 }
 
-                target = token;
+                arguments.Add(token);
                 continue;
             }
 
@@ -81,12 +85,19 @@ internal sealed class CommandLine
             options[name] = value;
         }
 
-        return new CommandLine(command, target, options);
+        return new CommandLine(command, arguments, options);
     }
 
-    /// <summary>Rejects options the current command does not understand, so typos fail loudly.</summary>
-    public void AllowOnly(params string[] names)
+    /// <summary>Rejects options the current command does not understand, so typos fail loudly. Allows one argument.</summary>
+    public void AllowOnly(params string[] names) => Allow(1, names);
+
+    public void Allow(int maxArguments, params string[] names)
     {
+        if (arguments.Count > maxArguments)
+        {
+            throw new UsageException($"Unexpected argument '{arguments[maxArguments]}'.");
+        }
+
         string unknown = options.Keys.FirstOrDefault(k => !names.Contains(k, StringComparer.OrdinalIgnoreCase));
         if (unknown != null)
         {
